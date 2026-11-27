@@ -1,0 +1,1572 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <meta name="theme-color" content="#2d8a68" />
+  <title>DuoFit — Déficit Calorique à Deux</title>
+
+  <!-- Google Fonts: Inter & Plus Jakarta Sans -->
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=Plus+Jakarta+Sans:wght@600;700;800&display=swap" rel="stylesheet">
+
+  <!-- Tailwind CSS -->
+  <script src="https://cdn.tailwindcss.com"></script>
+  <script>
+    tailwind.config = {
+      darkMode: 'class',
+      theme: {
+        extend: {
+          fontFamily: {
+            sans: ['Inter', 'sans-serif'],
+            display: ['Plus Jakarta Sans', 'sans-serif'],
+          },
+          colors: {
+            sage: {
+              50: '#f2f8f5',
+              100: '#dfeee6',
+              200: '#c0ddd0',
+              500: '#2d8a68',
+              600: '#226e52',
+              700: '#1c5842',
+            },
+            coral: {
+              50: '#fff5f3',
+              100: '#ffe6e1',
+              500: '#f46a4e',
+              600: '#e04f32',
+            }
+          }
+        }
+      }
+    }
+  </script>
+
+  <!-- Lucide Icons -->
+  <script src="https://unpkg.com/lucide@latest"></script>
+
+  <style>
+    body {
+      font-family: 'Inter', sans-serif;
+      -webkit-tap-highlight-color: transparent;
+    }
+    h1, h2, h3, .font-display {
+      font-family: 'Plus Jakarta Sans', sans-serif;
+    }
+    .no-scrollbar::-webkit-scrollbar {
+      display: none;
+    }
+    .no-scrollbar {
+      -ms-overflow-style: none;
+      scrollbar-width: none;
+    }
+    .progress-ring-circle {
+      transition: stroke-dashoffset 0.6s cubic-bezier(0.4, 0, 0.2, 1);
+      transform: rotate(-90deg);
+      transform-origin: 50% 50%;
+    }
+    @keyframes floatToast {
+      0% { transform: translateY(-20px) scale(0.95); opacity: 0; }
+      100% { transform: translateY(0) scale(1); opacity: 1; }
+    }
+    .animate-toast {
+      animation: floatToast 0.35s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+  </style>
+</head>
+<body class="bg-stone-50 text-stone-800 dark:bg-stone-950 dark:text-stone-100 min-h-screen transition-colors duration-200 selection:bg-sage-500 selection:text-white">
+
+  <!-- ==================== GLOBAL NOTIFICATION TOAST ==================== -->
+  <div id="toast-container" class="fixed top-4 left-1/2 -translate-x-1/2 z-50 w-[92%] max-w-md pointer-events-none flex flex-col gap-2"></div>
+
+  <!-- ==================== LOADING SCREEN ==================== -->
+  <div id="loading-screen" class="fixed inset-0 bg-stone-50 dark:bg-stone-950 z-50 flex flex-col items-center justify-center p-6">
+    <div class="w-16 h-16 rounded-3xl bg-gradient-to-tr from-sage-600 to-emerald-400 flex items-center justify-center text-white shadow-xl shadow-sage-500/20 mb-4 animate-bounce">
+      <i data-lucide="flame" class="w-8 h-8"></i>
+    </div>
+    <h1 class="text-2xl font-display font-bold tracking-tight">DuoFit</h1>
+    <p class="text-sm text-stone-500 dark:text-stone-400 mt-1">Synchronisation de votre espace duo...</p>
+  </div>
+
+  <!-- ==================== SCREEN 1: ROOM JOIN / CREATE ==================== -->
+  <div id="room-setup-screen" class="hidden min-h-screen flex flex-col justify-center p-5 max-w-md mx-auto">
+    <div class="text-center mb-8">
+      <div class="inline-flex items-center justify-center w-16 h-16 rounded-3xl bg-gradient-to-tr from-sage-600 to-emerald-400 text-white shadow-lg shadow-sage-500/25 mb-4">
+        <i data-lucide="heart-handshake" class="w-8 h-8"></i>
+      </div>
+      <h1 class="text-3xl font-display font-extrabold tracking-tight text-stone-900 dark:text-white">DuoFit</h1>
+      <p class="text-stone-500 dark:text-stone-400 mt-2 text-sm leading-relaxed">
+        Atteignez vos objectifs caloriques à deux, chacun sur son téléphone, synchronisés en direct.
+      </p>
+    </div>
+
+    <div class="bg-white dark:bg-stone-900 rounded-3xl p-6 shadow-sm border border-stone-200/80 dark:border-stone-800 space-y-5">
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
+          Code de votre Salon Duo
+        </label>
+        <div class="relative">
+          <input id="room-code-input" type="text" maxlength="16" placeholder="Ex: DUO2026"
+            class="w-full px-4 py-3.5 rounded-2xl bg-stone-100 dark:bg-stone-800 border-2 border-transparent focus:border-sage-500 focus:bg-white dark:focus:bg-stone-900 outline-none font-display font-bold text-lg uppercase tracking-widest text-center transition" />
+        </div>
+        <p class="text-xs text-stone-400 mt-2 text-center">
+          Entrez le même code sur les deux téléphones pour relier vos profils.
+        </p>
+      </div>
+
+      <div>
+        <label class="block text-xs font-semibold uppercase tracking-wider text-stone-500 dark:text-stone-400 mb-2">
+          Qui utilise ce téléphone ?
+        </label>
+        <div class="grid grid-cols-2 gap-3">
+          <button type="button" onclick="selectSlot('p1')" id="slot-btn-p1"
+            class="slot-select-btn p-4 rounded-2xl border-2 border-sage-500 bg-sage-50 dark:bg-sage-900/20 text-left transition flex flex-col gap-1">
+            <span class="text-xs font-bold text-sage-600 dark:text-sage-400">PARTENAIRE 1</span>
+            <span class="font-display font-bold text-base text-stone-900 dark:text-white">Moi (Téléphone 1)</span>
+          </button>
+          <button type="button" onclick="selectSlot('p2')" id="slot-btn-p2"
+            class="slot-select-btn p-4 rounded-2xl border-2 border-stone-200 dark:border-stone-800 hover:border-coral-400 text-left transition flex flex-col gap-1">
+            <span class="text-xs font-bold text-coral-500">PARTENAIRE 2</span>
+            <span class="font-display font-bold text-base text-stone-900 dark:text-white">Mon Duo (Tél. 2)</span>
+          </button>
+        </div>
+      </div>
+
+      <button onclick="enterDuoRoom()"
+        class="w-full py-4 rounded-2xl bg-sage-600 hover:bg-sage-700 active:scale-[0.99] text-white font-display font-bold text-base shadow-lg shadow-sage-600/25 transition flex items-center justify-center gap-2">
+        <span>Rejoindre l'espace Duo</span>
+        <i data-lucide="arrow-right" class="w-5 h-5"></i>
+      </button>
+
+      <div class="pt-2 border-t border-stone-100 dark:border-stone-800 flex justify-center">
+        <button onclick="generateRandomCode()" class="text-xs font-medium text-sage-600 dark:text-sage-400 hover:underline flex items-center gap-1.5">
+          <i data-lucide="sparkles" class="w-3.5 h-3.5"></i>
+          Générer un nouveau code aléatoire
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- ==================== SCREEN 2: MAIN APP INTERFACE ==================== -->
+  <div id="main-app" class="hidden pb-28 max-w-lg mx-auto min-h-screen flex flex-col">
+
+    <!-- Top Header -->
+    <header class="sticky top-0 z-30 bg-stone-50/85 dark:bg-stone-950/85 backdrop-blur-md px-4 py-3 border-b border-stone-200/60 dark:border-stone-800/60 flex items-center justify-between">
+      <div class="flex items-center gap-2.5">
+        <div class="w-9 h-9 rounded-xl bg-gradient-to-tr from-sage-600 to-emerald-400 flex items-center justify-center text-white shadow-sm">
+          <i data-lucide="flame" class="w-5 h-5"></i>
+        </div>
+        <div>
+          <div class="flex items-center gap-1.5">
+            <span class="font-display font-bold text-base leading-none">DuoFit</span>
+            <span id="header-room-badge" onclick="copyRoomCode()" title="Cliquer pour copier le code"
+              class="cursor-pointer px-2 py-0.5 rounded-full bg-sage-100 dark:bg-sage-900/40 text-sage-700 dark:text-sage-300 text-[11px] font-bold tracking-wide flex items-center gap-1">
+              <span id="header-room-code">---</span>
+              <i data-lucide="copy" class="w-2.5 h-2.5"></i>
+            </span>
+          </div>
+          <div class="flex items-center gap-1.5 mt-0.5">
+            <span id="sync-dot" class="w-1.5 h-1.5 rounded-full bg-emerald-500"></span>
+            <p id="header-active-user" class="text-[11px] text-stone-500 dark:text-stone-400">Connecté</p>
+          </div>
+        </div>
+      </div>
+
+      <div class="flex items-center gap-1.5">
+        <!-- Streak pill -->
+        <div class="px-2.5 py-1.5 rounded-xl bg-amber-50 dark:bg-amber-950/40 border border-amber-200/60 dark:border-amber-800/40 flex items-center gap-1" title="Jours consécutifs réussis à deux">
+          <span class="text-sm">🔥</span>
+          <span id="streak-count" class="font-display font-bold text-xs text-amber-700 dark:text-amber-300">0j</span>
+        </div>
+
+        <!-- Install PWA guide -->
+        <button onclick="toggleModal('install-modal', true)" class="p-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 transition" title="Installer sur l'écran d'accueil">
+          <i data-lucide="smartphone" class="w-4 h-4"></i>
+        </button>
+
+        <!-- Dark Mode Toggle -->
+        <button onclick="toggleDarkMode()" class="p-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-800 text-stone-600 dark:text-stone-300 hover:bg-stone-100 transition" title="Thème clair/sombre">
+          <i data-lucide="moon" class="w-4 h-4 dark:hidden"></i>
+          <i data-lucide="sun" class="w-4 h-4 hidden dark:block text-amber-400"></i>
+        </button>
+      </div>
+    </header>
+
+    <!-- Live Partner Encouragement Banner -->
+    <div id="live-poke-banner" class="hidden mx-4 mt-3 p-3.5 rounded-2xl bg-gradient-to-r from-coral-500 to-amber-500 text-white shadow-md flex items-center justify-between gap-3">
+      <div class="flex items-center gap-2.5">
+        <span id="poke-emoji" class="text-2xl">💪</span>
+        <div>
+          <p id="poke-text" class="text-xs font-bold leading-snug">Message de votre partenaire</p>
+          <p id="poke-time" class="text-[10px] opacity-85">À l'instant</p>
+        </div>
+      </div>
+      <button onclick="dismissPokeBanner()" class="p-1 rounded-lg bg-white/20 hover:bg-white/30">
+        <i data-lucide="x" class="w-3.5 h-3.5"></i>
+      </button>
+    </div>
+
+    <!-- Date Selector Bar -->
+    <div class="px-4 pt-3 pb-1 flex items-center justify-between">
+      <button onclick="changeDate(-1)" class="p-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-stone-600 dark:text-stone-300 active:scale-95 transition">
+        <i data-lucide="chevron-left" class="w-4 h-4"></i>
+      </button>
+      <div class="text-center">
+        <span id="current-date-label" class="font-display font-bold text-sm text-stone-900 dark:text-white">Aujourd'hui</span>
+        <p id="current-date-sub" class="text-[11px] text-stone-400"></p>
+      </div>
+      <button onclick="changeDate(1)" id="next-day-btn" class="p-2 rounded-xl bg-white dark:bg-stone-900 border border-stone-200/80 dark:border-stone-800 text-stone-600 dark:text-stone-300 active:scale-95 transition">
+        <i data-lucide="chevron-right" class="w-4 h-4"></i>
+      </button>
+    </div>
+
+    <!-- ==================== TAB 1: DASHBOARD DUO ==================== -->
+    <main id="tab-dashboard" class="px-4 py-3 space-y-4 flex-1">
+
+      <!-- Side-by-Side Duo Progress Cards -->
+      <section class="grid grid-cols-2 gap-3">
+        <!-- Partner 1 Card -->
+        <div id="card-p1" onclick="switchViewedJournal('p1')" class="cursor-pointer bg-white dark:bg-stone-900 rounded-3xl p-4 border-2 border-sage-500 shadow-sm transition relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2 py-0.5 rounded-full bg-sage-100 dark:bg-sage-900/40 text-sage-700 dark:text-sage-300 text-[10px] font-bold">DUO 1</span>
+            <span id="p1-badge-you" class="hidden text-[10px] font-semibold text-stone-400">Vous</span>
+          </div>
+          <h3 id="p1-name-display" class="font-display font-bold text-base truncate text-stone-900 dark:text-white">Partenaire 1</h3>
+
+          <!-- Circular Ring -->
+          <div class="relative w-28 h-28 mx-auto my-2 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 100 100">
+              <circle class="text-stone-100 dark:text-stone-800 stroke-current" stroke-width="9" cx="50" cy="50" r="40" fill="transparent"></circle>
+              <circle id="p1-ring" class="text-sage-500 stroke-current progress-ring-circle" stroke-width="9" stroke-linecap="round" cx="50" cy="50" r="40" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="p1-kcal-left" class="font-display font-extrabold text-lg leading-none text-stone-900 dark:text-white">0</span>
+              <span class="text-[10px] text-stone-400 mt-0.5">kcal rest.</span>
+            </div>
+          </div>
+
+          <div class="text-center space-y-0.5">
+            <p class="text-xs font-semibold text-stone-700 dark:text-stone-300">
+              <span id="p1-kcal-eaten">0</span> / <span id="p1-kcal-goal">2000</span>
+            </p>
+            <p id="p1-deficit-tag" class="text-[10px] text-sage-600 dark:text-sage-400 font-medium">Déficit -500 kcal</p>
+          </div>
+        </div>
+
+        <!-- Partner 2 Card -->
+        <div id="card-p2" onclick="switchViewedJournal('p2')" class="cursor-pointer bg-white dark:bg-stone-900 rounded-3xl p-4 border-2 border-transparent shadow-sm transition relative overflow-hidden">
+          <div class="flex items-center justify-between mb-2">
+            <span class="px-2 py-0.5 rounded-full bg-coral-100 dark:bg-coral-900/30 text-coral-600 dark:text-coral-400 text-[10px] font-bold">DUO 2</span>
+            <span id="p2-badge-you" class="hidden text-[10px] font-semibold text-stone-400">Vous</span>
+          </div>
+          <h3 id="p2-name-display" class="font-display font-bold text-base truncate text-stone-900 dark:text-white">Partenaire 2</h3>
+
+          <!-- Circular Ring -->
+          <div class="relative w-28 h-28 mx-auto my-2 flex items-center justify-center">
+            <svg class="w-full h-full" viewBox="0 0 100 100">
+              <circle class="text-stone-100 dark:text-stone-800 stroke-current" stroke-width="9" cx="50" cy="50" r="40" fill="transparent"></circle>
+              <circle id="p2-ring" class="text-coral-500 stroke-current progress-ring-circle" stroke-width="9" stroke-linecap="round" cx="50" cy="50" r="40" fill="transparent" stroke-dasharray="251.2" stroke-dashoffset="251.2"></circle>
+            </svg>
+            <div class="absolute inset-0 flex flex-col items-center justify-center text-center">
+              <span id="p2-kcal-left" class="font-display font-extrabold text-lg leading-none text-stone-900 dark:text-white">0</span>
+              <span class="text-[10px] text-stone-400 mt-0.5">kcal rest.</span>
+            </div>
+          </div>
+
+          <div class="text-center space-y-0.5">
+            <p class="text-xs font-semibold text-stone-700 dark:text-stone-300">
+              <span id="p2-kcal-eaten">0</span> / <span id="p2-kcal-goal">1800</span>
+            </p>
+            <p id="p2-deficit-tag" class="text-[10px] text-coral-500 font-medium">Déficit -500 kcal</p>
+          </div>
+        </div>
+      </section>
+
+      <!-- Quick Encouragement Bar -->
+      <section class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/70 dark:border-stone-800 shadow-sm">
+        <div class="flex items-center justify-between mb-2.5">
+          <span class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400 flex items-center gap-1.5">
+            <i data-lucide="send" class="w-3.5 h-3.5 text-coral-500"></i>
+            Motiver mon partenaire
+          </span>
+          <span class="text-[11px] text-stone-400">Envoi direct</span>
+        </div>
+        <div class="grid grid-cols-4 gap-2">
+          <button onclick="sendPoke('🔥', 'Bravo pour ta régularité !')" class="py-2.5 px-1 rounded-2xl bg-stone-50 dark:bg-stone-800 hover:bg-amber-50 dark:hover:bg-amber-900/20 border border-stone-200/60 dark:border-stone-700 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">🔥</span>
+            <span class="text-[10px] font-semibold">Bravo !</span>
+          </button>
+          <button onclick="sendPoke('💧', 'Pense à boire un grand verre d\'eau !')" class="py-2.5 px-1 rounded-2xl bg-stone-50 dark:bg-stone-800 hover:bg-sky-50 dark:hover:bg-sky-900/20 border border-stone-200/60 dark:border-stone-700 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">💧</span>
+            <span class="text-[10px] font-semibold">Eau !</span>
+          </button>
+          <button onclick="sendPoke('💪', 'On lâche rien aujourd\'hui !')" class="py-2.5 px-1 rounded-2xl bg-stone-50 dark:bg-stone-800 hover:bg-sage-50 dark:hover:bg-sage-900/20 border border-stone-200/60 dark:border-stone-700 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">💪</span>
+            <span class="text-[10px] font-semibold">Courage !</span>
+          </button>
+          <button onclick="sendPoke('🥗', 'Super choix de repas !')" class="py-2.5 px-1 rounded-2xl bg-stone-50 dark:bg-stone-800 hover:bg-emerald-50 dark:hover:bg-emerald-900/20 border border-stone-200/60 dark:border-stone-700 flex flex-col items-center gap-1 active:scale-95 transition">
+            <span class="text-lg">🥗</span>
+            <span class="text-[10px] font-semibold">Top repas</span>
+          </button>
+        </div>
+      </section>
+
+      <!-- Hydration & Sport Bonus Row -->
+      <section class="grid grid-cols-2 gap-3">
+        <!-- Water Tracker -->
+        <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/70 dark:border-stone-800 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-sky-600 dark:text-sky-400 flex items-center gap-1">
+              <i data-lucide="droplets" class="w-4 h-4"></i> Hydratation
+            </span>
+            <span id="water-count-label" class="text-xs font-display font-bold">0 / 8 verres</span>
+          </div>
+          <div class="flex items-center justify-between mt-3">
+            <button onclick="updateWater(-1)" class="w-9 h-9 rounded-xl bg-stone-100 dark:bg-stone-800 flex items-center justify-center font-bold text-stone-600 dark:text-stone-300 active:scale-90 transition">-</button>
+            <div class="flex gap-1" id="water-drops-visual"></div>
+            <button onclick="updateWater(1)" class="w-9 h-9 rounded-xl bg-sky-500 text-white flex items-center justify-center font-bold shadow-sm shadow-sky-500/30 active:scale-90 transition">+</button>
+          </div>
+        </div>
+
+        <!-- Sport / Steps Bonus -->
+        <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/70 dark:border-stone-800 shadow-sm flex flex-col justify-between">
+          <div class="flex items-center justify-between">
+            <span class="text-xs font-bold text-emerald-600 dark:text-emerald-400 flex items-center gap-1">
+              <i data-lucide="footprints" class="w-4 h-4"></i> Activité / Sport
+            </span>
+          </div>
+          <div class="mt-2">
+            <button onclick="toggleSportBonus()" id="sport-bonus-btn"
+              class="w-full py-2 px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-xs font-semibold flex items-center justify-center gap-1.5 transition">
+              <i data-lucide="check-circle-2" class="w-4 h-4"></i>
+              <span id="sport-bonus-text">+250 kcal sport</span>
+            </button>
+          </div>
+        </div>
+      </section>
+
+      <!-- 7-Day Duo Adherence Mini-Chart -->
+      <section class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/70 dark:border-stone-800 shadow-sm">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="text-xs font-bold uppercase tracking-wider text-stone-500 dark:text-stone-400">Régularité Duo (7 derniers jours)</h3>
+          <div class="flex items-center gap-2 text-[10px]">
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-sage-500"></span> Duo 1</span>
+            <span class="flex items-center gap-1"><span class="w-2 h-2 rounded-full bg-coral-500"></span> Duo 2</span>
+          </div>
+        </div>
+        <div id="weekly-chart" class="grid grid-cols-7 gap-2 items-end h-24 pt-2">
+          <!-- Populated dynamically -->
+        </div>
+      </section>
+    </main>
+
+    <!-- ==================== TAB 2: JOURNAL ALIMENTAIRE ==================== -->
+    <main id="tab-journal" class="hidden px-4 py-3 space-y-4 flex-1">
+
+      <!-- Switch between viewing P1 or P2's food log -->
+      <div class="bg-stone-200/70 dark:bg-stone-900 p-1 rounded-2xl grid grid-cols-2 gap-1">
+        <button onclick="switchViewedJournal('p1')" id="journal-tab-p1" class="py-2 rounded-xl text-xs font-display font-bold bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-sm transition">
+          Journal de <span id="jtab-p1-name">Partenaire 1</span>
+        </button>
+        <button onclick="switchViewedJournal('p2')" id="journal-tab-p2" class="py-2 rounded-xl text-xs font-display font-bold text-stone-500 dark:text-stone-400 transition">
+          Journal de <span id="jtab-p2-name">Partenaire 2</span>
+        </button>
+      </div>
+
+      <!-- Daily Budget Summary Banner -->
+      <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/70 dark:border-stone-800 shadow-sm flex items-center justify-between">
+        <div>
+          <p class="text-xs text-stone-400">Budget restant aujourd'hui</p>
+          <p class="font-display font-extrabold text-2xl text-stone-900 dark:text-white mt-0.5">
+            <span id="journal-remaining-kcal">1500</span> <span class="text-sm font-medium text-stone-400">kcal</span>
+          </p>
+        </div>
+        <div class="text-right">
+          <p class="text-xs text-stone-500 dark:text-stone-400">
+            Consommé : <strong id="journal-consumed-kcal" class="text-stone-900 dark:text-white">0</strong> kcal
+          </p>
+          <p class="text-xs text-stone-500 dark:text-stone-400">
+            Objectif : <strong id="journal-goal-kcal" class="text-sage-600 dark:text-sage-400">2000</strong> kcal
+          </p>
+        </div>
+      </div>
+
+      <!-- Meal Categories Container -->
+      <div id="meals-container" class="space-y-3">
+        <!-- Petit-déjeuner, Déjeuner, Dîner / Souper, Collations rendered here -->
+      </div>
+    </main>
+
+    <!-- ==================== TAB 3: PROFILS & CALCULATEUR DÉFICIT ==================== -->
+    <main id="tab-profile" class="hidden px-4 py-3 space-y-4 flex-1">
+      <!-- Switch which profile to edit -->
+      <div class="bg-stone-200/70 dark:bg-stone-900 p-1 rounded-2xl grid grid-cols-2 gap-1">
+        <button onclick="switchProfileEditor('p1')" id="prof-tab-p1" class="py-2 rounded-xl text-xs font-display font-bold bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-sm transition">
+          Profil Partenaire 1
+        </button>
+        <button onclick="switchProfileEditor('p2')" id="prof-tab-p2" class="py-2 rounded-xl text-xs font-display font-bold text-stone-500 dark:text-stone-400 transition">
+          Profil Partenaire 2
+        </button>
+      </div>
+
+      <form id="profile-form" onsubmit="saveProfile(event)" class="bg-white dark:bg-stone-900 rounded-3xl p-5 border border-stone-200/70 dark:border-stone-800 shadow-sm space-y-4">
+        <div class="flex items-center justify-between">
+          <h2 id="profile-editor-title" class="font-display font-bold text-lg">Paramètres Partenaire 1</h2>
+          <span id="profile-slot-badge" class="px-2.5 py-1 rounded-full bg-sage-100 text-sage-700 text-xs font-bold">DUO 1</span>
+        </div>
+
+        <!-- Prénom & Sexe -->
+        <div class="grid grid-cols-2 gap-3">
+          <div>
+            <label class="block text-xs font-semibold text-stone-500 mb-1">Prénom</label>
+            <input id="prof-name" type="text" required placeholder="Ex: Alex"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-500 mb-1">Sexe biologique</label>
+            <select id="prof-gender" onchange="recalculatePreview()"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-medium">
+              <option value="male">Homme</option>
+              <option value="female">Femme</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Âge, Taille, Poids -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div>
+            <label class="block text-xs font-semibold text-stone-500 mb-1">Âge (ans)</label>
+            <input id="prof-age" type="number" min="15" max="99" required value="30" oninput="recalculatePreview()"
+              class="w-full px-3 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-bold text-center" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-500 mb-1">Taille (cm)</label>
+            <input id="prof-height" type="number" min="120" max="230" required value="175" oninput="recalculatePreview()"
+              class="w-full px-3 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-bold text-center" />
+          </div>
+          <div>
+            <label class="block text-xs font-semibold text-stone-500 mb-1">Poids (kg)</label>
+            <input id="prof-weight" type="number" step="0.1" min="35" max="250" required value="75" oninput="recalculatePreview()"
+              class="w-full px-3 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-bold text-center" />
+          </div>
+        </div>
+
+        <!-- Niveau d'activité -->
+        <div>
+          <label class="block text-xs font-semibold text-stone-500 mb-1">Niveau d'activité quotidien</label>
+          <select id="prof-activity" onchange="recalculatePreview()"
+            class="w-full px-3.5 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-medium">
+            <option value="1.2">Sédentaire (Bureau, peu de marche)</option>
+            <option value="1.375">Légèrement actif (1 à 3 séances/sem)</option>
+            <option value="1.55" selected>Modérément actif (3 à 5 séances/sem)</option>
+            <option value="1.725">Très actif (Sport intense 6-7j/sem)</option>
+          </select>
+        </div>
+
+        <!-- Choix du Déficit Calorique -->
+        <div>
+          <label class="block text-xs font-semibold text-stone-500 mb-1.5">Objectif de déficit calorique</label>
+          <div class="grid grid-cols-3 gap-2 mb-2">
+            <button type="button" onclick="setDeficitPreset(250)" data-deficit="250"
+              class="deficit-preset-btn py-2.5 px-2 rounded-xl border border-stone-200 dark:border-stone-700 text-center transition">
+              <span class="block text-xs font-bold">Doux</span>
+              <span class="block text-[11px] text-sage-600 font-semibold">-250 kcal</span>
+            </button>
+            <button type="button" onclick="setDeficitPreset(500)" data-deficit="500"
+              class="deficit-preset-btn py-2.5 px-2 rounded-xl border-2 border-sage-500 bg-sage-50 dark:bg-sage-900/20 text-center transition">
+              <span class="block text-xs font-bold">Modéré</span>
+              <span class="block text-[11px] text-sage-600 font-semibold">-500 kcal</span>
+            </button>
+            <button type="button" onclick="setDeficitPreset(750)" data-deficit="750"
+              class="deficit-preset-btn py-2.5 px-2 rounded-xl border border-stone-200 dark:border-stone-700 text-center transition">
+              <span class="block text-xs font-bold">Soutenu</span>
+              <span class="block text-[11px] text-coral-500 font-semibold">-750 kcal</span>
+            </button>
+          </div>
+          <div class="flex items-center justify-between bg-stone-100 dark:bg-stone-800 px-3.5 py-2 rounded-xl">
+            <span class="text-xs text-stone-500">Déficit personnalisé (kcal/j) :</span>
+            <input id="prof-deficit" type="number" min="0" max="1500" step="50" value="500" oninput="recalculatePreview()"
+              class="w-20 text-right bg-transparent font-display font-bold text-sm outline-none text-sage-600 dark:text-sage-400" />
+          </div>
+        </div>
+
+        <!-- Résultat du calcul scientifique (Mifflin-St Jeor) -->
+        <div class="p-4 rounded-2xl bg-gradient-to-br from-sage-50 to-emerald-50/60 dark:from-sage-950/50 dark:to-stone-800 border border-sage-200/70 dark:border-sage-800/40 space-y-1.5">
+          <div class="flex justify-between text-xs text-stone-600 dark:text-stone-400">
+            <span>Métabolisme de base (BMR) :</span>
+            <span id="calc-bmr" class="font-semibold">1700 kcal</span>
+          </div>
+          <div class="flex justify-between text-xs text-stone-600 dark:text-stone-400">
+            <span>Maintien estimé (TDEE) :</span>
+            <span id="calc-tdee" class="font-semibold">2300 kcal</span>
+          </div>
+          <div class="pt-2 border-t border-sage-200/60 dark:border-stone-700 flex items-center justify-between">
+            <span class="text-xs font-bold text-stone-800 dark:text-stone-200">Objectif quotidien cible :</span>
+            <span id="calc-target" class="font-display font-extrabold text-xl text-sage-600 dark:text-sage-400">1800 kcal</span>
+          </div>
+          <p id="calc-pace" class="text-[11px] text-stone-500 dark:text-stone-400 text-right">
+            Rythme estimé : ~0.45 kg / semaine
+          </p>
+        </div>
+
+        <button type="submit"
+          class="w-full py-3.5 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-display font-bold text-sm shadow-md shadow-sage-600/20 transition">
+          Enregistrer & Synchroniser le profil
+        </button>
+      </form>
+
+      <!-- Switch Phone / Leave Room -->
+      <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/70 dark:border-stone-800 flex items-center justify-between">
+        <div>
+          <p class="text-xs font-bold">Changer de téléphone / Salon</p>
+          <p class="text-[11px] text-stone-400">Vous êtes actuellement : <strong id="current-role-label">Partenaire 1</strong></p>
+        </div>
+        <button onclick="leaveRoom()" class="px-3.5 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 text-xs font-semibold text-stone-700 dark:text-stone-300 hover:bg-stone-200 transition">
+          Changer
+        </button>
+      </div>
+    </main>
+
+    <!-- ==================== BOTTOM NAVIGATION BAR ==================== -->
+    <nav class="fixed bottom-0 left-0 right-0 z-30 bg-white/90 dark:bg-stone-900/90 backdrop-blur-md border-t border-stone-200/80 dark:border-stone-800 px-6 py-2">
+      <div class="max-w-lg mx-auto flex items-center justify-around">
+        <button onclick="switchMainTab('dashboard')" id="nav-dashboard" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-sage-600 dark:text-sage-400">
+          <i data-lucide="layout-dashboard" class="w-5 h-5"></i>
+          <span class="text-[11px] font-bold">Duo</span>
+        </button>
+
+        <!-- Floating Center Quick-Add Button -->
+        <button onclick="openAddFoodModal('petit_dejeuner')" class="-mt-7 w-14 h-14 rounded-full bg-gradient-to-tr from-sage-600 to-emerald-400 text-white shadow-lg shadow-sage-600/35 flex items-center justify-center active:scale-90 transition" title="Ajouter un aliment">
+          <i data-lucide="plus" class="w-7 h-7"></i>
+        </button>
+
+        <button onclick="switchMainTab('journal')" id="nav-journal" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200">
+          <i data-lucide="utensils" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Repas</span>
+        </button>
+
+        <button onclick="switchMainTab('profile')" id="nav-profile" class="nav-btn flex flex-col items-center gap-1 py-1 px-3 text-stone-400 hover:text-stone-700 dark:hover:text-stone-200">
+          <i data-lucide="sliders-horizontal" class="w-5 h-5"></i>
+          <span class="text-[11px] font-semibold">Objectifs</span>
+        </button>
+      </div>
+    </nav>
+  </div>
+
+  <!-- ==================== MODAL: SMART ADD FOOD ITEM ==================== -->
+  <div id="add-food-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-end sm:items-center justify-center p-0 sm:p-4">
+    <div class="bg-white dark:bg-stone-900 w-full max-w-md rounded-t-3xl sm:rounded-3xl p-5 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-3.5 max-h-[92vh] overflow-y-auto">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-lg">Ajouter un aliment</h3>
+        <button onclick="toggleModal('add-food-modal', false)" class="p-2 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+
+      <!-- Smart Food Search Bar -->
+      <div class="relative">
+        <label class="block text-xs font-semibold text-sage-600 dark:text-sage-400 mb-1 flex items-center gap-1">
+          <i data-lucide="search" class="w-3.5 h-3.5"></i>
+          Rechercher un aliment (ex: lasagne, kinder, chocolat chaud...)
+        </label>
+        <div class="relative">
+          <input id="food-search-input" type="text" autocomplete="off" oninput="handleFoodSearch(this.value)"
+            placeholder="Tapez un nom d'aliment ou de plat..."
+            class="w-full pl-9 pr-8 py-2.5 rounded-2xl bg-sage-50/80 dark:bg-stone-800 border-2 border-sage-200 dark:border-stone-700 focus:border-sage-500 outline-none text-sm font-medium transition" />
+          <i data-lucide="search" class="w-4 h-4 text-sage-600 dark:text-sage-400 absolute left-3 top-1/2 -translate-y-1/2 pointer-events-none"></i>
+          <button type="button" id="clear-search-btn" onclick="clearFoodSearch()" class="hidden absolute right-2.5 top-1/2 -translate-y-1/2 text-stone-400 hover:text-stone-600">
+            <i data-lucide="x-circle" class="w-4 h-4"></i>
+          </button>
+        </div>
+
+        <!-- Instant Suggestions Dropdown -->
+        <div id="food-search-results" class="hidden mt-1.5 max-h-48 overflow-y-auto rounded-2xl bg-stone-50 dark:bg-stone-800/95 border border-stone-200 dark:border-stone-700 divide-y divide-stone-200/60 dark:divide-stone-700/60 shadow-lg">
+          <!-- Populated dynamically -->
+        </div>
+      </div>
+
+      <form onsubmit="submitFoodEntry(event)" class="space-y-3.5">
+        <!-- Target Partner & Meal Row -->
+        <div class="grid grid-cols-2 gap-2.5">
+          <div>
+            <label class="block text-[11px] font-semibold text-stone-500 mb-1">Pour qui ?</label>
+            <div class="grid grid-cols-2 gap-1.5">
+              <button type="button" onclick="setFoodTargetPartner('p1')" id="food-for-p1" class="py-2 px-2 rounded-xl border-2 border-sage-500 bg-sage-50 dark:bg-sage-900/20 text-[11px] font-bold truncate">Duo 1</button>
+              <button type="button" onclick="setFoodTargetPartner('p2')" id="food-for-p2" class="py-2 px-2 rounded-xl border border-stone-200 dark:border-stone-700 text-[11px] font-bold truncate">Duo 2</button>
+            </div>
+          </div>
+
+          <div>
+            <label class="block text-[11px] font-semibold text-stone-500 mb-1">Repas</label>
+            <select id="food-meal-select" class="w-full px-2.5 py-2 rounded-xl bg-stone-100 dark:bg-stone-800 outline-none text-xs font-semibold">
+              <option value="petit_dejeuner">☕ Petit-déjeuner</option>
+              <option value="dejeuner">🍽️ Déjeuner (Midi)</option>
+              <option value="diner">🍲 Dîner / Souper</option>
+              <option value="collations">🍎 Collations</option>
+            </select>
+          </div>
+        </div>
+
+        <!-- Food Name & Calories -->
+        <div class="grid grid-cols-3 gap-2.5">
+          <div class="col-span-2">
+            <label class="block text-[11px] font-semibold text-stone-500 mb-1">Nom retenu</label>
+            <input id="food-name-input" type="text" required placeholder="Ex: Lasagnes bolognaise"
+              class="w-full px-3.5 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-medium" />
+          </div>
+          <div>
+            <label class="block text-[11px] font-semibold text-stone-500 mb-1">Calories</label>
+            <input id="food-kcal-input" type="number" min="1" max="5000" required placeholder="450" oninput="onManualKcalInput(this.value)"
+              class="w-full px-3 py-2.5 rounded-xl bg-stone-100 dark:bg-stone-800 border border-transparent focus:border-sage-500 outline-none text-sm font-bold text-center text-sage-600 dark:text-sage-400" />
+          </div>
+        </div>
+
+        <!-- Quick Portion Multiplier Bar (x0.5, x1, x1.5, x2) -->
+        <div id="portion-multiplier-bar" class="bg-stone-100/80 dark:bg-stone-800/70 p-2.5 rounded-2xl flex items-center justify-between gap-2">
+          <span class="text-[11px] font-semibold text-stone-500 dark:text-stone-400">Portion :</span>
+          <div class="grid grid-cols-4 gap-1.5 flex-1 max-w-[230px]">
+            <button type="button" onclick="applyPortionMultiplier(0.5)" data-mult="0.5" class="mult-btn py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs font-bold transition">x0.5</button>
+            <button type="button" onclick="applyPortionMultiplier(1)" data-mult="1" class="mult-btn py-1.5 rounded-xl bg-sage-600 text-white text-xs font-bold shadow-xs transition">x1</button>
+            <button type="button" onclick="applyPortionMultiplier(1.5)" data-mult="1.5" class="mult-btn py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs font-bold transition">x1.5</button>
+            <button type="button" onclick="applyPortionMultiplier(2)" data-mult="2" class="mult-btn py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs font-bold transition">x2</button>
+          </div>
+        </div>
+
+        <!-- Quick Presets for fast logging -->
+        <div>
+          <span class="block text-[11px] font-semibold text-stone-400 mb-1.5">Idées rapides en 1 clic :</span>
+          <div class="flex flex-wrap gap-1.5">
+            <button type="button" onclick="selectFoodSuggestion('Lasagnes à la bolognaise (1 part)', 580)" class="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] hover:bg-sage-100 transition">🍝 Lasagnes (580)</button>
+            <button type="button" onclick="selectFoodSuggestion('Kinder Bueno (1 barre)', 122)" class="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] hover:bg-sage-100 transition">🍫 Kinder Bueno 1x (122)</button>
+            <button type="button" onclick="selectFoodSuggestion('Chocolat chaud au lait (1 tasse)', 190)" class="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] hover:bg-sage-100 transition">☕ Chocolat chaud (190)</button>
+            <button type="button" onclick="selectFoodSuggestion('2 Œufs brouillés', 180)" class="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] hover:bg-sage-100 transition">🍳 2 Œufs (180)</button>
+            <button type="button" onclick="selectFoodSuggestion('Banane moyenne', 105)" class="px-2.5 py-1 rounded-lg bg-stone-100 dark:bg-stone-800 text-[11px] hover:bg-sage-100 transition">🍌 Banane (105)</button>
+          </div>
+        </div>
+
+        <button type="submit" class="w-full py-3.5 rounded-2xl bg-sage-600 hover:bg-sage-700 text-white font-display font-bold text-sm shadow-lg shadow-sage-600/25 transition">
+          Ajouter au journal
+        </button>
+      </form>
+    </div>
+  </div>
+
+  <!-- ==================== MODAL: INSTALL PWA GUIDE ==================== -->
+  <div id="install-modal" class="hidden fixed inset-0 z-50 bg-black/50 backdrop-blur-xs flex items-center justify-center p-4">
+    <div class="bg-white dark:bg-stone-900 w-full max-w-md rounded-3xl p-6 shadow-2xl border border-stone-200 dark:border-stone-800 space-y-4">
+      <div class="flex items-center justify-between">
+        <h3 class="font-display font-bold text-lg flex items-center gap-2">
+          <i data-lucide="smartphone" class="w-5 h-5 text-sage-600"></i>
+          Installer sur vos 2 téléphones
+        </h3>
+        <button onclick="toggleModal('install-modal', false)" class="p-2 rounded-full bg-stone-100 dark:bg-stone-800 text-stone-500">
+          <i data-lucide="x" class="w-4 h-4"></i>
+        </button>
+      </div>
+      <p class="text-xs text-stone-500 dark:text-stone-400 leading-relaxed">
+        Pour utiliser <strong>DuoFit</strong> comme une vraie application mobile en plein écran :
+      </p>
+      <div class="space-y-3 text-xs">
+        <div class="p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/70 space-y-1">
+          <p class="font-bold text-stone-900 dark:text-white">🍏 Sur iPhone (Safari)</p>
+          <p class="text-stone-500 dark:text-stone-400">Appuyez sur le bouton <strong>Partager</strong> (carré avec flèche vers le haut) en bas de l'écran, puis choisissez <strong>« Sur l'écran d'accueil »</strong>.</p>
+        </div>
+        <div class="p-3 rounded-2xl bg-stone-50 dark:bg-stone-800/70 space-y-1">
+          <p class="font-bold text-stone-900 dark:text-white">🤖 Sur Android (Chrome)</p>
+          <p class="text-stone-500 dark:text-stone-400">Appuyez sur les <strong>3 petits points</strong> en haut à droite, puis sélectionnez <strong>« Ajouter à l'écran d'accueil »</strong> ou <strong>« Installer l'application »</strong>.</p>
+        </div>
+      </div>
+      <button onclick="toggleModal('install-modal', false)" class="w-full py-3 rounded-2xl bg-sage-600 text-white font-display font-bold text-xs">
+        J'ai compris
+      </button>
+    </div>
+  </div>
+
+  <!-- ==================== FIREBASE REALTIME SYNC & APP LOGIC ==================== -->
+  <script type="module">
+    import { initializeApp } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-app.js";
+    import { getAuth, signInAnonymously, signInWithCustomToken } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-auth.js";
+    import { getFirestore, doc, setDoc, onSnapshot } from "https://www.gstatic.com/firebasejs/11.6.1/firebase-firestore.js";
+
+    // Initialize Icons
+    lucide.createIcons();
+
+    // Rich Built-in French & Belgian Food Database for Instant Autocomplete
+    const FOOD_DATABASE = [
+      // Plats complets & Pâtes / Lasagnes
+      { name: "Lasagnes à la bolognaise (1 part - 350g)", kcal: 580, cat: "Plat" },
+      { name: "Lasagnes au saumon et épinards (1 part)", kcal: 520, cat: "Plat" },
+      { name: "Lasagnes végétariennes aux légumes (1 part)", kcal: 440, cat: "Plat" },
+      { name: "Spaghetti bolognaise (1 assiette)", kcal: 540, cat: "Plat" },
+      { name: "Pâtes carbonara (1 assiette)", kcal: 650, cat: "Plat" },
+      { name: "Pâtes au pesto et poulet (1 assiette)", kcal: 560, cat: "Plat" },
+      { name: "Pâtes cuites nature (150g)", kcal: 195, cat: "Féculent" },
+      { name: "Riz basmati cuit (150g)", kcal: 190, cat: "Féculent" },
+      { name: "Riz cantonais (1 assiette)", kcal: 420, cat: "Plat" },
+      { name: "Blanc de poulet grillé (150g)", kcal: 245, cat: "Viande" },
+      { name: "Escalope de poulet panée", kcal: 340, cat: "Viande" },
+      { name: "Steak haché 5% MG (125g)", kcal: 170, cat: "Viande" },
+      { name: "Steak haché 15% MG (125g)", kcal: 265, cat: "Viande" },
+      { name: "Pavé de saumon grillé (150g)", kcal: 310, cat: "Poisson" },
+      { name: "Filet de cabillaud (150g)", kcal: 130, cat: "Poisson" },
+      { name: "Omelette 3 œufs nature", kcal: 270, cat: "Plat" },
+      { name: "Croque-monsieur (1 pièce)", kcal: 310, cat: "Snack" },
+      { name: "Quiche lorraine (1 part)", kcal: 420, cat: "Plat" },
+      { name: "Couscous royal (1 assiette)", kcal: 680, cat: "Plat" },
+      { name: "Hachis parmentier (1 part)", kcal: 490, cat: "Plat" },
+      { name: "Salade César au poulet", kcal: 430, cat: "Plat" },
+      { name: "Soupe de légumes maison (1 bol)", kcal: 110, cat: "Entrée" },
+
+      // Spécialités Belges & Fast-Food
+      { name: "Frites belges (portion moyenne)", kcal: 460, cat: "Friterie" },
+      { name: "Frites au four (150g)", kcal: 240, cat: "Accompagnement" },
+      { name: "Mitraillette fricadelle sauce", kcal: 980, cat: "Friterie" },
+      { name: "Fricadelle (1 pièce)", kcal: 220, cat: "Friterie" },
+      { name: "Boulet sauce lapin (1 pièce)", kcal: 380, cat: "Plat" },
+      { name: "Carbonnade flamande (1 portion)", kcal: 540, cat: "Plat" },
+      { name: "Gaufre de Liège nature", kcal: 390, cat: "Sucré" },
+      { name: "Gaufre de Bruxelles sucrée", kcal: 290, cat: "Sucré" },
+      { name: "Speculoos Lotus (1 biscuit)", kcal: 38, cat: "Biscuit" },
+      { name: "Pizza Margherita (1/2 pizza)", kcal: 460, cat: "Fast-food" },
+      { name: "Pizza 4 fromages (1/2 pizza)", kcal: 580, cat: "Fast-food" },
+      { name: "Burger maison / Cheeseburger", kcal: 510, cat: "Fast-food" },
+      { name: "Big Mac", kcal: 505, cat: "Fast-food" },
+      { name: "Kebab / Dürüm poulet", kcal: 760, cat: "Fast-food" },
+      { name: "Sushis / Makis (assortiment 12 pièces)", kcal: 420, cat: "Plat" },
+
+      // Chocolats, Kinder & Gourmandises
+      { name: "Kinder Bueno (1 barre)", kcal: 122, cat: "Gourmandise" },
+      { name: "Kinder Bueno (paquet complet de 2 barres)", kcal: 244, cat: "Gourmandise" },
+      { name: "Kinder Bueno White (1 barre)", kcal: 125, cat: "Gourmandise" },
+      { name: "Kinder Country (1 barre)", kcal: 132, cat: "Gourmandise" },
+      { name: "Kinder Maxi (1 barre)", kcal: 119, cat: "Gourmandise" },
+      { name: "Kinder Bueno Mini (1 pièce)", kcal: 31, cat: "Gourmandise" },
+      { name: "Chocolat noir 70% (2 carrés - 20g)", kcal: 115, cat: "Chocolat" },
+      { name: "Chocolat au lait (2 carrés - 20g)", kcal: 110, cat: "Chocolat" },
+      { name: "Nutella / Pâte à tartiner (1 c. à soupe - 15g)", kcal: 80, cat: "Sucré" },
+      { name: "Cookie aux pépites de chocolat (1 pièce)", kcal: 185, cat: "Biscuit" },
+      { name: "Brownie au chocolat (1 part)", kcal: 290, cat: "Gourmandise" },
+      { name: "Crêpe au sucre (1 pièce)", kcal: 175, cat: "Sucré" },
+      { name: "Crêpe au Nutella (1 pièce)", kcal: 260, cat: "Sucré" },
+      { name: "Glace Magnum Classique", kcal: 240, cat: "Glace" },
+
+      // Boissons Chaudes & Froides
+      { name: "Chocolat chaud au lait demi-écrémé (1 tasse)", kcal: 190, cat: "Boisson" },
+      { name: "Chocolat chaud cacao pur sans sucre (1 tasse)", kcal: 135, cat: "Boisson" },
+      { name: "Chocolat chaud avec chantilly (1 mug)", kcal: 280, cat: "Boisson" },
+      { name: "Café noir sans sucre", kcal: 2, cat: "Boisson" },
+      { name: "Café au lait / Cappuccino", kcal: 65, cat: "Boisson" },
+      { name: "Latte Macchiato", kcal: 110, cat: "Boisson" },
+      { name: "Thé / Infusion sans sucre", kcal: 0, cat: "Boisson" },
+      { name: "Jus d'orange pressé (1 verre - 200ml)", kcal: 90, cat: "Boisson" },
+      { name: "Coca-Cola classique (1 canette - 33cl)", kcal: 139, cat: "Boisson" },
+      { name: "Coca-Cola Zéro (33cl)", kcal: 1, cat: "Boisson" },
+
+      // Petit-déjeuner, Produits laitiers & Fruits
+      { name: "Croissant au beurre (1 pièce)", kcal: 230, cat: "Viennoiserie" },
+      { name: "Pain au chocolat / Couque au chocolat", kcal: 265, cat: "Viennoiserie" },
+      { name: "Pain complet / Gris (2 tranches - 60g)", kcal: 150, cat: "Pain" },
+      { name: "Baguette blanche (1/4 de baguette)", kcal: 175, cat: "Pain" },
+      { name: "Beurre doux ou salé (10g)", kcal: 74, cat: "Matière grasse" },
+      { name: "Confiture (1 c. à soupe - 20g)", kcal: 50, cat: "Sucré" },
+      { name: "Flocons d'avoine (50g)", kcal: 185, cat: "Céréales" },
+      { name: "2 Œufs au plat ou brouillés", kcal: 180, cat: "Petit-déj" },
+      { name: "Œuf dur (1 pièce)", kcal: 78, cat: "Protéine" },
+      { name: "Yaourt Skyr nature (1 pot - 150g)", kcal: 90, cat: "Laitier" },
+      { name: "Fromage blanc 0% (150g)", kcal: 72, cat: "Laitier" },
+      { name: "Yaourt aux fruits (1 pot)", kcal: 125, cat: "Laitier" },
+      { name: "Fromage Gouda / Emmental (1 tranche - 30g)", kcal: 110, cat: "Fromage" },
+      { name: "Banane moyenne (1 pièce)", kcal: 105, cat: "Fruit" },
+      { name: "Pomme moyenne (1 pièce)", kcal: 80, cat: "Fruit" },
+      { name: "Clémentines / Mandarines (2 pièces)", kcal: 70, cat: "Fruit" },
+      { name: "Fraises fraîches (150g)", kcal: 50, cat: "Fruit" },
+      { name: "Avocat (1/2 pièce)", kcal: 120, cat: "Fruit" },
+      { name: "Amandes / Noix (1 petite poignée - 20g)", kcal: 120, cat: "Collation" },
+      { name: "Galettes de riz soufflé (2 pièces)", kcal: 70, cat: "Collation" }
+    ];
+
+    // Environment & Firebase Setup
+    const appId = typeof __app_id !== 'undefined' ? __app_id : 'duofit-app-default';
+    let db = null;
+    let auth = null;
+    let currentUser = null;
+    let unsubscribeRoom = null;
+
+    // App State
+    const state = {
+      roomCode: '',
+      mySlot: 'p1',
+      viewedJournalSlot: 'p1',
+      editingProfileSlot: 'p1',
+      foodModalTargetSlot: 'p1',
+      baseFoodKcal: 0,
+      currentMultiplier: 1,
+      selectedDate: getTodayStr(),
+      roomData: {
+        profiles: {
+          p1: { name: 'Partenaire 1', gender: 'male', age: 30, height: 178, weight: 80, activity: 1.375, deficit: 500, targetKcal: 2050 },
+          p2: { name: 'Partenaire 2', gender: 'female', age: 28, height: 165, weight: 65, activity: 1.375, deficit: 400, targetKcal: 1550 }
+        },
+        days: {},
+        customFoods: [],
+        lastPoke: null
+      }
+    };
+
+    const MEAL_CATEGORIES = [
+      { id: 'petit_dejeuner', label: 'Petit-déjeuner', icon: 'coffee', color: 'text-amber-500' },
+      { id: 'dejeuner', label: 'Déjeuner (Midi)', icon: 'sun', color: 'text-sage-600' },
+      { id: 'diner', label: 'Dîner / Souper', icon: 'moon', color: 'text-indigo-500' },
+      { id: 'collations', label: 'Collations & Encas', icon: 'apple', color: 'text-coral-500' }
+    ];
+
+    function getTodayStr() {
+      return new Date().toISOString().split('T')[0];
+    }
+
+    function formatDisplayDate(dateStr) {
+      const today = getTodayStr();
+      const yesterday = new Date(Date.now() - 86400000).toISOString().split('T')[0];
+      const dateObj = new Date(dateStr + 'T12:00:00');
+      const full = dateObj.toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long' });
+
+      if (dateStr === today) return { title: "Aujourd'hui", sub: full };
+      if (dateStr === yesterday) return { title: "Hier", sub: full };
+      return { title: full.charAt(0).toUpperCase() + full.slice(1), sub: dateStr };
+    }
+
+    window.showToast = function(message, emoji = '✨') {
+      const container = document.getElementById('toast-container');
+      const toast = document.createElement('div');
+      toast.className = 'animate-toast bg-stone-900/95 dark:bg-white/95 text-white dark:text-stone-900 px-4 py-3 rounded-2xl shadow-xl flex items-center gap-2.5 text-xs font-semibold pointer-events-auto';
+      toast.innerHTML = `<span class="text-base">${emoji}</span><span>${message}</span>`;
+      container.appendChild(toast);
+      setTimeout(() => {
+        toast.style.opacity = '0';
+        toast.style.transition = 'opacity 0.3s ease';
+        setTimeout(() => toast.remove(), 300);
+      }, 3200);
+    };
+
+    // Initialize Firebase Auth First (Mandatory Rule 3)
+    async function initApp() {
+      try {
+        if (typeof __firebase_config !== 'undefined' && __firebase_config) {
+          const firebaseConfig = JSON.parse(__firebase_config);
+          const app = initializeApp(firebaseConfig);
+          db = getFirestore(app);
+          auth = getAuth(app);
+
+          if (typeof __initial_auth_token !== 'undefined' && __initial_auth_token) {
+            const cred = await signInWithCustomToken(auth, __initial_auth_token);
+            currentUser = cred.user;
+          } else {
+            const cred = await signInAnonymously(auth);
+            currentUser = cred.user;
+          }
+        }
+      } catch (err) {
+        console.warn("Authentification cloud indisponible, bascule en sauvegarde locale :", err);
+      } finally {
+        document.getElementById('loading-screen').classList.add('hidden');
+        document.getElementById('room-setup-screen').classList.remove('hidden');
+        recalculatePreview();
+      }
+    }
+
+    // Local Storage Fallback Helpers (ensures data is always saved even without cloud permissions)
+    function loadLocalRoomState(roomCode) {
+      try {
+        const saved = localStorage.getItem(`duofit_room_${roomCode}`);
+        if (saved) {
+          const parsed = JSON.parse(saved);
+          state.roomData = {
+            profiles: parsed.profiles || state.roomData.profiles,
+            days: parsed.days || {},
+            customFoods: parsed.customFoods || [],
+            lastPoke: parsed.lastPoke || null
+          };
+        }
+      } catch (e) {
+        console.warn("Erreur lecture locale:", e);
+      }
+    }
+
+    function persistLocalRoomState() {
+      if (!state.roomCode) return;
+      try {
+        localStorage.setItem(`duofit_room_${state.roomCode}`, JSON.stringify(state.roomData));
+      } catch (e) {
+        console.warn("Erreur sauvegarde locale:", e);
+      }
+    }
+
+    // Room Setup Actions
+    window.selectSlot = function(slot) {
+      state.mySlot = slot;
+      const btn1 = document.getElementById('slot-btn-p1');
+      const btn2 = document.getElementById('slot-btn-p2');
+      if (slot === 'p1') {
+        btn1.className = 'slot-select-btn p-4 rounded-2xl border-2 border-sage-500 bg-sage-50 dark:bg-sage-900/20 text-left transition flex flex-col gap-1';
+        btn2.className = 'slot-select-btn p-4 rounded-2xl border-2 border-stone-200 dark:border-stone-800 hover:border-coral-400 text-left transition flex flex-col gap-1';
+      } else {
+        btn2.className = 'slot-select-btn p-4 rounded-2xl border-2 border-coral-500 bg-coral-50 dark:bg-coral-900/20 text-left transition flex flex-col gap-1';
+        btn1.className = 'slot-select-btn p-4 rounded-2xl border-2 border-stone-200 dark:border-stone-800 hover:border-sage-400 text-left transition flex flex-col gap-1';
+      }
+    };
+
+    window.generateRandomCode = function() {
+      const words = ['DUO', 'FIT', 'TEAM', 'SOLEIL', 'SPORT', 'ZEN'];
+      const w = words[Math.floor(Math.random() * words.length)];
+      const num = Math.floor(100 + Math.random() * 900);
+      document.getElementById('room-code-input').value = `${w}${num}`;
+    };
+
+    window.enterDuoRoom = async function() {
+      const rawCode = document.getElementById('room-code-input').value.trim().toUpperCase().replace(/[^A-Z0-9]/g, '');
+      if (rawCode.length < 3) {
+        showToast('Entrez un code salon d\'au moins 3 caractères.', '⚠️');
+        return;
+      }
+
+      state.roomCode = rawCode;
+      state.viewedJournalSlot = state.mySlot;
+      state.editingProfileSlot = state.mySlot;
+      state.foodModalTargetSlot = state.mySlot;
+
+      document.getElementById('room-setup-screen').classList.add('hidden');
+      document.getElementById('main-app').classList.remove('hidden');
+      document.getElementById('header-room-code').textContent = state.roomCode;
+
+      subscribeToRoom(state.roomCode);
+      showToast(`Connecté au salon ${state.roomCode} !`, '🎉');
+    };
+
+    window.leaveRoom = function() {
+      if (unsubscribeRoom) {
+        unsubscribeRoom();
+        unsubscribeRoom = null;
+      }
+      document.getElementById('main-app').classList.add('hidden');
+      document.getElementById('room-setup-screen').classList.remove('hidden');
+    };
+
+    // Firestore Realtime Listener (Strict Public Path Rule 1 + Local Fallback)
+    function subscribeToRoom(roomCode) {
+      loadLocalRoomState(roomCode);
+
+      if (!db || !auth || !auth.currentUser) {
+        document.getElementById('sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        renderAll();
+        return;
+      }
+
+      const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'duo_rooms', roomCode);
+      unsubscribeRoom = onSnapshot(roomRef, (snapshot) => {
+        document.getElementById('sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-emerald-500';
+        if (snapshot.exists()) {
+          const data = snapshot.data();
+          state.roomData = {
+            profiles: data.profiles || state.roomData.profiles,
+            days: data.days || {},
+            customFoods: data.customFoods || [],
+            lastPoke: data.lastPoke || null
+          };
+          persistLocalRoomState();
+        } else {
+          saveRoomState();
+        }
+        renderAll();
+      }, (error) => {
+        // Fallback gracefully to local storage if Firestore rules deny access
+        console.warn("Synchronisation cloud restreinte, mode local actif :", error.message);
+        document.getElementById('sync-dot').className = 'w-1.5 h-1.5 rounded-full bg-amber-500';
+        renderAll();
+      });
+    }
+
+    async function saveRoomState() {
+      persistLocalRoomState();
+      renderAll();
+      if (!db || !auth || !auth.currentUser || !state.roomCode) return;
+      try {
+        const roomRef = doc(db, 'artifacts', appId, 'public', 'data', 'duo_rooms', state.roomCode);
+        await setDoc(roomRef, state.roomData, { merge: true });
+      } catch (err) {
+        console.warn("Sauvegarde cloud ignorée (permissions), données conservées localement.");
+      }
+    }
+
+    function ensureDayData(dateStr) {
+      if (!state.roomData.days[dateStr]) {
+        state.roomData.days[dateStr] = {
+          p1: { foods: [], water: 0, sportBonus: false },
+          p2: { foods: [], water: 0, sportBonus: false }
+        };
+      }
+      if (!state.roomData.days[dateStr].p1) state.roomData.days[dateStr].p1 = { foods: [], water: 0, sportBonus: false };
+      if (!state.roomData.days[dateStr].p2) state.roomData.days[dateStr].p2 = { foods: [], water: 0, sportBonus: false };
+      return state.roomData.days[dateStr];
+    }
+
+    // Mifflin-St Jeor Calorie Calculator
+    function calculateCalorieMetrics(gender, age, height, weight, activity, deficit) {
+      let bmr = (10 * weight) + (6.25 * height) - (5 * age);
+      bmr += (gender === 'male') ? 5 : -161;
+      bmr = Math.round(bmr);
+
+      const tdee = Math.round(bmr * activity);
+      const minSafe = gender === 'male' ? 1400 : 1200;
+      const targetKcal = Math.max(minSafe, tdee - deficit);
+
+      return { bmr, tdee, targetKcal };
+    }
+
+    window.recalculatePreview = function() {
+      const gender = document.getElementById('prof-gender').value;
+      const age = parseFloat(document.getElementById('prof-age').value) || 30;
+      const height = parseFloat(document.getElementById('prof-height').value) || 170;
+      const weight = parseFloat(document.getElementById('prof-weight').value) || 70;
+      const activity = parseFloat(document.getElementById('prof-activity').value) || 1.375;
+      const deficit = parseFloat(document.getElementById('prof-deficit').value) || 0;
+
+      const { bmr, tdee, targetKcal } = calculateCalorieMetrics(gender, age, height, weight, activity, deficit);
+
+      document.getElementById('calc-bmr').textContent = `${bmr} kcal`;
+      document.getElementById('calc-tdee').textContent = `${tdee} kcal`;
+      document.getElementById('calc-target').textContent = `${targetKcal} kcal`;
+
+      const weeklyLoss = ((deficit * 7) / 7700).toFixed(2);
+      document.getElementById('calc-pace').textContent = deficit > 0
+        ? `Rythme estimé : ~${weeklyLoss} kg / semaine`
+        : `Objectif maintien du poids`;
+    };
+
+    window.setDeficitPreset = function(val) {
+      document.getElementById('prof-deficit').value = val;
+      document.querySelectorAll('.deficit-preset-btn').forEach(btn => {
+        if (parseInt(btn.dataset.deficit) === val) {
+          btn.className = 'deficit-preset-btn py-2.5 px-2 rounded-xl border-2 border-sage-500 bg-sage-50 dark:bg-sage-900/20 text-center transition';
+        } else {
+          btn.className = 'deficit-preset-btn py-2.5 px-2 rounded-xl border border-stone-200 dark:border-stone-700 text-center transition';
+        }
+      });
+      recalculatePreview();
+    };
+
+    window.switchProfileEditor = function(slot) {
+      state.editingProfileSlot = slot;
+      const p1Btn = document.getElementById('prof-tab-p1');
+      const p2Btn = document.getElementById('prof-tab-p2');
+      if (slot === 'p1') {
+        p1Btn.className = 'py-2 rounded-xl text-xs font-display font-bold bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-sm transition';
+        p2Btn.className = 'py-2 rounded-xl text-xs font-display font-bold text-stone-500 dark:text-stone-400 transition';
+        document.getElementById('profile-slot-badge').textContent = 'DUO 1';
+        document.getElementById('profile-slot-badge').className = 'px-2.5 py-1 rounded-full bg-sage-100 text-sage-700 text-xs font-bold';
+      } else {
+        p2Btn.className = 'py-2 rounded-xl text-xs font-display font-bold bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-sm transition';
+        p1Btn.className = 'py-2 rounded-xl text-xs font-display font-bold text-stone-500 dark:text-stone-400 transition';
+        document.getElementById('profile-slot-badge').textContent = 'DUO 2';
+        document.getElementById('profile-slot-badge').className = 'px-2.5 py-1 rounded-full bg-coral-100 text-coral-600 text-xs font-bold';
+      }
+
+      const prof = state.roomData.profiles[slot];
+      document.getElementById('profile-editor-title').textContent = `Paramètres de ${prof.name}`;
+      document.getElementById('prof-name').value = prof.name;
+      document.getElementById('prof-gender').value = prof.gender;
+      document.getElementById('prof-age').value = prof.age;
+      document.getElementById('prof-height').value = prof.height;
+      document.getElementById('prof-weight').value = prof.weight;
+      document.getElementById('prof-activity').value = prof.activity;
+      document.getElementById('prof-deficit').value = prof.deficit;
+      recalculatePreview();
+    };
+
+    window.saveProfile = async function(e) {
+      e.preventDefault();
+      const slot = state.editingProfileSlot;
+      const name = document.getElementById('prof-name').value.trim() || (slot === 'p1' ? 'Partenaire 1' : 'Partenaire 2');
+      const gender = document.getElementById('prof-gender').value;
+      const age = parseInt(document.getElementById('prof-age').value) || 30;
+      const height = parseInt(document.getElementById('prof-height').value) || 170;
+      const weight = parseFloat(document.getElementById('prof-weight').value) || 70;
+      const activity = parseFloat(document.getElementById('prof-activity').value) || 1.375;
+      const deficit = parseInt(document.getElementById('prof-deficit').value) || 0;
+
+      const { targetKcal } = calculateCalorieMetrics(gender, age, height, weight, activity, deficit);
+
+      state.roomData.profiles[slot] = {
+        name, gender, age, height, weight, activity, deficit, targetKcal
+      };
+
+      await saveRoomState();
+      showToast(`Objectif de ${name} mis à jour (${targetKcal} kcal/j) !`, '🎯');
+    };
+
+    // ==================== SMART SEARCH & PORTION MULTIPLIER ====================
+    function normalizeText(str) {
+      return str.toLowerCase().normalize("NFD").replace(/[\u0300-\u036f]/g, "");
+    }
+
+    window.handleFoodSearch = function(query) {
+      const resultsBox = document.getElementById('food-search-results');
+      const clearBtn = document.getElementById('clear-search-btn');
+      const trimmed = query.trim();
+
+      clearBtn.classList.toggle('hidden', trimmed.length === 0);
+
+      if (trimmed.length < 1) {
+        resultsBox.classList.add('hidden');
+        resultsBox.innerHTML = '';
+        return;
+      }
+
+      const normQuery = normalizeText(trimmed);
+      const customList = (state.roomData.customFoods || []).map(cf => ({ ...cf, cat: 'Perso ⭐' }));
+      const combinedPool = [...customList, ...FOOD_DATABASE];
+
+      const matches = combinedPool.filter(item =>
+        normalizeText(item.name).includes(normQuery)
+      ).slice(0, 12);
+
+      if (matches.length === 0) {
+        resultsBox.innerHTML = `
+          <div class="p-3 text-xs text-stone-500 dark:text-stone-400 flex items-center justify-between">
+            <span>Aucun résultat exact dans la liste.</span>
+            <button type="button" onclick="useTypedFoodName()" class="text-sage-600 dark:text-sage-400 font-bold underline">
+              Utiliser « ${trimmed} »
+            </button>
+          </div>
+        `;
+        resultsBox.classList.remove('hidden');
+        return;
+      }
+
+      resultsBox.innerHTML = matches.map(item => {
+        const safeName = item.name.replace(/'/g, "\\'");
+        return `
+          <button type="button" onclick="selectFoodSuggestion('${safeName}', ${item.kcal})"
+            class="w-full px-3.5 py-2.5 text-left hover:bg-sage-100/70 dark:hover:bg-stone-700/70 transition flex items-center justify-between gap-2">
+            <div class="min-w-0">
+              <p class="text-xs font-semibold text-stone-800 dark:text-stone-100 truncate">${item.name}</p>
+              <span class="text-[10px] text-stone-400">${item.cat}</span>
+            </div>
+            <span class="shrink-0 px-2 py-0.5 rounded-lg bg-sage-100 dark:bg-sage-900/50 text-sage-700 dark:text-sage-300 font-display font-bold text-xs">
+              ${item.kcal} kcal
+            </span>
+          </button>
+        `;
+      }).join('');
+
+      resultsBox.classList.remove('hidden');
+    };
+
+    window.useTypedFoodName = function() {
+      const val = document.getElementById('food-search-input').value.trim();
+      document.getElementById('food-name-input').value = val;
+      document.getElementById('food-search-results').classList.add('hidden');
+      document.getElementById('food-kcal-input').focus();
+    };
+
+    window.clearFoodSearch = function() {
+      document.getElementById('food-search-input').value = '';
+      document.getElementById('food-search-results').classList.add('hidden');
+      document.getElementById('clear-search-btn').classList.add('hidden');
+    };
+
+    window.selectFoodSuggestion = function(name, kcal) {
+      state.baseFoodKcal = kcal;
+      state.currentMultiplier = 1;
+      document.getElementById('food-name-input').value = name;
+      document.getElementById('food-kcal-input').value = kcal;
+      document.getElementById('food-search-results').classList.add('hidden');
+      updateMultiplierButtonsUI(1);
+    };
+
+    window.onManualKcalInput = function(val) {
+      const num = parseInt(val) || 0;
+      state.baseFoodKcal = num;
+      state.currentMultiplier = 1;
+      updateMultiplierButtonsUI(1);
+    };
+
+    window.applyPortionMultiplier = function(mult) {
+      if (!state.baseFoodKcal || state.baseFoodKcal <= 0) {
+        const currentInput = parseInt(document.getElementById('food-kcal-input').value) || 0;
+        if (currentInput > 0) state.baseFoodKcal = currentInput;
+        else return;
+      }
+      state.currentMultiplier = mult;
+      const newKcal = Math.round(state.baseFoodKcal * mult);
+      document.getElementById('food-kcal-input').value = newKcal;
+      updateMultiplierButtonsUI(mult);
+    };
+
+    function updateMultiplierButtonsUI(activeMult) {
+      document.querySelectorAll('.mult-btn').forEach(btn => {
+        const m = parseFloat(btn.dataset.mult);
+        if (m === activeMult) {
+          btn.className = 'mult-btn py-1.5 rounded-xl bg-sage-600 text-white text-xs font-bold shadow-xs transition';
+        } else {
+          btn.className = 'mult-btn py-1.5 rounded-xl bg-white dark:bg-stone-900 border border-stone-200 dark:border-stone-700 text-xs font-bold transition';
+        }
+      });
+    }
+
+    // Food Logging Functions
+    window.openAddFoodModal = function(mealId = 'petit_dejeuner', targetSlot = null) {
+      const slotToUse = targetSlot || state.viewedJournalSlot || state.mySlot;
+      setFoodTargetPartner(slotToUse);
+      document.getElementById('food-meal-select').value = mealId;
+      document.getElementById('food-name-input').value = '';
+      document.getElementById('food-kcal-input').value = '';
+      clearFoodSearch();
+      state.baseFoodKcal = 0;
+      state.currentMultiplier = 1;
+      updateMultiplierButtonsUI(1);
+      toggleModal('add-food-modal', true);
+      setTimeout(() => document.getElementById('food-search-input').focus(), 100);
+    };
+
+    window.setFoodTargetPartner = function(slot) {
+      state.foodModalTargetSlot = slot;
+      const b1 = document.getElementById('food-for-p1');
+      const b2 = document.getElementById('food-for-p2');
+      b1.textContent = state.roomData.profiles.p1.name;
+      b2.textContent = state.roomData.profiles.p2.name;
+
+      if (slot === 'p1') {
+        b1.className = 'py-2 px-2 rounded-xl border-2 border-sage-500 bg-sage-50 dark:bg-sage-900/20 text-[11px] font-bold truncate';
+        b2.className = 'py-2 px-2 rounded-xl border border-stone-200 dark:border-stone-700 text-[11px] font-bold truncate';
+      } else {
+        b2.className = 'py-2 px-2 rounded-xl border-2 border-coral-500 bg-coral-50 dark:bg-coral-900/20 text-[11px] font-bold truncate';
+        b1.className = 'py-2 px-2 rounded-xl border border-stone-200 dark:border-stone-700 text-[11px] font-bold truncate';
+      }
+    };
+
+    window.submitFoodEntry = async function(e) {
+      e.preventDefault();
+      const slot = state.foodModalTargetSlot;
+      const meal = document.getElementById('food-meal-select').value;
+      let name = document.getElementById('food-name-input').value.trim();
+      const kcal = parseInt(document.getElementById('food-kcal-input').value) || 0;
+
+      if (!name || kcal <= 0) return;
+
+      if (state.currentMultiplier !== 1 && !name.includes(`(x${state.currentMultiplier})`)) {
+        name = `${name} (x${state.currentMultiplier})`;
+      }
+
+      const dayObj = ensureDayData(state.selectedDate);
+      dayObj[slot].foods.push({
+        id: Date.now().toString(),
+        meal,
+        name,
+        kcal
+      });
+
+      // Automatically memorize new custom foods into room's customFoods list
+      const baseCleanName = document.getElementById('food-name-input').value.trim();
+      const existsInBuiltin = FOOD_DATABASE.some(f => normalizeText(f.name) === normalizeText(baseCleanName));
+      const existsInCustom = (state.roomData.customFoods || []).some(f => normalizeText(f.name) === normalizeText(baseCleanName));
+
+      if (!existsInBuiltin && !existsInCustom && state.baseFoodKcal > 0) {
+        if (!state.roomData.customFoods) state.roomData.customFoods = [];
+        state.roomData.customFoods.unshift({ name: baseCleanName, kcal: state.baseFoodKcal });
+        if (state.roomData.customFoods.length > 40) state.roomData.customFoods.pop();
+      }
+
+      toggleModal('add-food-modal', false);
+      state.viewedJournalSlot = slot;
+      await saveRoomState();
+      showToast(`${name} (+${kcal} kcal) ajouté !`, '🥗');
+    };
+
+    window.deleteFoodEntry = async function(slot, foodId) {
+      const dayObj = ensureDayData(state.selectedDate);
+      dayObj[slot].foods = dayObj[slot].foods.filter(f => f.id !== foodId);
+      await saveRoomState();
+      showToast('Aliment retiré', '🗑️');
+    };
+
+    // Hydration & Sport Bonus
+    window.updateWater = async function(delta) {
+      const dayObj = ensureDayData(state.selectedDate);
+      const current = dayObj[state.mySlot].water || 0;
+      dayObj[state.mySlot].water = Math.max(0, Math.min(12, current + delta));
+      await saveRoomState();
+    };
+
+    window.toggleSportBonus = async function() {
+      const dayObj = ensureDayData(state.selectedDate);
+      dayObj[state.mySlot].sportBonus = !dayObj[state.mySlot].sportBonus;
+      await saveRoomState();
+      if (dayObj[state.mySlot].sportBonus) {
+        showToast('Bonus sport (+250 kcal) activé !', '🏃');
+      }
+    };
+
+    // Live Partner Encouragement
+    window.sendPoke = async function(emoji, message) {
+      const senderName = state.roomData.profiles[state.mySlot].name;
+      state.roomData.lastPoke = {
+        fromSlot: state.mySlot,
+        senderName,
+        emoji,
+        message,
+        timestamp: Date.now()
+      };
+      await saveRoomState();
+      showToast(`Encouragement envoyé à votre duo !`, emoji);
+    };
+
+    window.dismissPokeBanner = function() {
+      document.getElementById('live-poke-banner').classList.add('hidden');
+    };
+
+    // Date Navigation
+    window.changeDate = function(offsetDays) {
+      const current = new Date(state.selectedDate + 'T12:00:00');
+      current.setDate(current.getDate() + offsetDays);
+      state.selectedDate = current.toISOString().split('T')[0];
+      renderAll();
+    };
+
+    // Tab Navigation
+    window.switchMainTab = function(tabName) {
+      ['dashboard', 'journal', 'profile'].forEach(t => {
+        document.getElementById(`tab-${t}`).classList.add('hidden');
+        const navBtn = document.getElementById(`nav-${t}`);
+        navBtn.classList.remove('text-sage-600', 'dark:text-sage-400');
+        navBtn.classList.add('text-stone-400');
+      });
+
+      document.getElementById(`tab-${tabName}`).classList.remove('hidden');
+      const activeBtn = document.getElementById(`nav-${tabName}`);
+      activeBtn.classList.remove('text-stone-400');
+      activeBtn.classList.add('text-sage-600', 'dark:text-sage-400');
+
+      if (tabName === 'profile') {
+        switchProfileEditor(state.editingProfileSlot);
+      }
+    };
+
+    window.switchViewedJournal = function(slot) {
+      state.viewedJournalSlot = slot;
+      switchMainTab('journal');
+      renderJournal();
+    };
+
+    window.toggleModal = function(modalId, show) {
+      const el = document.getElementById(modalId);
+      if (show) el.classList.remove('hidden');
+      else el.classList.add('hidden');
+    };
+
+    window.copyRoomCode = function() {
+      const temp = document.createElement('input');
+      temp.value = state.roomCode;
+      document.body.appendChild(temp);
+      temp.select();
+      document.execCommand('copy');
+      document.body.removeChild(temp);
+      showToast(`Code salon "${state.roomCode}" copié !`, '📋');
+    };
+
+    window.toggleDarkMode = function() {
+      document.documentElement.classList.toggle('dark');
+    };
+
+    // ==================== MASTER RENDER FUNCTIONS ====================
+    function renderAll() {
+      const p1 = state.roomData.profiles.p1;
+      const p2 = state.roomData.profiles.p2;
+      const myProf = state.roomData.profiles[state.mySlot];
+
+      document.getElementById('header-active-user').textContent = `Téléphone de ${myProf.name}`;
+      document.getElementById('current-role-label').textContent = `${myProf.name} (${state.mySlot === 'p1' ? 'Duo 1' : 'Duo 2'})`;
+      document.getElementById('p1-badge-you').classList.toggle('hidden', state.mySlot !== 'p1');
+      document.getElementById('p2-badge-you').classList.toggle('hidden', state.mySlot !== 'p2');
+
+      const dateInfo = formatDisplayDate(state.selectedDate);
+      document.getElementById('current-date-label').textContent = dateInfo.title;
+      document.getElementById('current-date-sub').textContent = dateInfo.sub;
+
+      renderPartnerCard('p1', p1);
+      renderPartnerCard('p2', p2);
+
+      const dayObj = ensureDayData(state.selectedDate);
+      const myDay = dayObj[state.mySlot];
+      document.getElementById('water-count-label').textContent = `${myDay.water || 0} / 8 verres`;
+      const dropsHtml = Array.from({ length: 8 }, (_, i) =>
+        `<span class="w-1.5 h-3.5 rounded-full ${i < (myDay.water || 0) ? 'bg-sky-500' : 'bg-stone-200 dark:bg-stone-700'}"></span>`
+      ).join('');
+      document.getElementById('water-drops-visual').innerHTML = dropsHtml;
+
+      const sportBtn = document.getElementById('sport-bonus-btn');
+      if (myDay.sportBonus) {
+        sportBtn.className = 'w-full py-2 px-3 rounded-xl bg-emerald-500 text-white text-xs font-bold flex items-center justify-center gap-1.5 shadow-sm shadow-emerald-500/25 transition';
+        document.getElementById('sport-bonus-text').textContent = '+250 kcal activé';
+      } else {
+        sportBtn.className = 'w-full py-2 px-3 rounded-xl border border-stone-200 dark:border-stone-700 text-stone-600 dark:text-stone-300 text-xs font-semibold flex items-center justify-center gap-1.5 transition';
+        document.getElementById('sport-bonus-text').textContent = '+250 kcal sport';
+      }
+
+      const poke = state.roomData.lastPoke;
+      const pokeBanner = document.getElementById('live-poke-banner');
+      if (poke && (Date.now() - poke.timestamp < 7200000)) {
+        pokeBanner.classList.remove('hidden');
+        document.getElementById('poke-emoji').textContent = poke.emoji;
+        document.getElementById('poke-text').textContent = `${poke.senderName} : « ${poke.message} »`;
+        const timeStr = new Date(poke.timestamp).toLocaleTimeString('fr-FR', { hour: '2-digit', minute: '2-digit' });
+        document.getElementById('poke-time').textContent = `Envoyé à ${timeStr}`;
+      } else {
+        pokeBanner.classList.add('hidden');
+      }
+
+      renderWeeklyAndStreak();
+      renderJournal();
+      lucide.createIcons();
+    }
+
+    function renderPartnerCard(slot, profile) {
+      const dayObj = ensureDayData(state.selectedDate);
+      const userDay = dayObj[slot];
+      const consumed = (userDay.foods || []).reduce((sum, item) => sum + item.kcal, 0);
+      const effectiveGoal = profile.targetKcal + (userDay.sportBonus ? 250 : 0);
+      const remaining = effectiveGoal - consumed;
+
+      document.getElementById(`${slot}-name-display`).textContent = profile.name;
+      document.getElementById(`${slot}-kcal-eaten`).textContent = consumed;
+      document.getElementById(`${slot}-kcal-goal`).textContent = effectiveGoal;
+      document.getElementById(`${slot}-deficit-tag`).textContent = `Déficit -${profile.deficit} kcal`;
+
+      const leftEl = document.getElementById(`${slot}-kcal-left`);
+      if (remaining >= 0) {
+        leftEl.textContent = remaining;
+        leftEl.classList.remove('text-rose-500');
+      } else {
+        leftEl.textContent = `+${Math.abs(remaining)}`;
+        leftEl.classList.add('text-rose-500');
+      }
+
+      const ratio = Math.min(1, consumed / Math.max(1, effectiveGoal));
+      const offset = 251.2 - (ratio * 251.2);
+      document.getElementById(`${slot}-ring`).style.strokeDashoffset = offset;
+    }
+
+    function renderJournal() {
+      const slot = state.viewedJournalSlot;
+      const p1 = state.roomData.profiles.p1;
+      const p2 = state.roomData.profiles.p2;
+
+      document.getElementById('jtab-p1-name').textContent = p1.name;
+      document.getElementById('jtab-p2-name').textContent = p2.name;
+
+      const t1 = document.getElementById('journal-tab-p1');
+      const t2 = document.getElementById('journal-tab-p2');
+      if (slot === 'p1') {
+        t1.className = 'py-2 rounded-xl text-xs font-display font-bold bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-sm transition';
+        t2.className = 'py-2 rounded-xl text-xs font-display font-bold text-stone-500 dark:text-stone-400 transition';
+      } else {
+        t2.className = 'py-2 rounded-xl text-xs font-display font-bold bg-white dark:bg-stone-800 text-stone-900 dark:text-white shadow-sm transition';
+        t1.className = 'py-2 rounded-xl text-xs font-display font-bold text-stone-500 dark:text-stone-400 transition';
+      }
+
+      const profile = state.roomData.profiles[slot];
+      const dayObj = ensureDayData(state.selectedDate);
+      const foods = dayObj[slot].foods || [];
+      const effectiveGoal = profile.targetKcal + (dayObj[slot].sportBonus ? 250 : 0);
+      const consumed = foods.reduce((sum, f) => sum + f.kcal, 0);
+
+      document.getElementById('journal-consumed-kcal').textContent = consumed;
+      document.getElementById('journal-goal-kcal').textContent = effectiveGoal;
+      document.getElementById('journal-remaining-kcal').textContent = Math.max(0, effectiveGoal - consumed);
+
+      const container = document.getElementById('meals-container');
+      container.innerHTML = MEAL_CATEGORIES.map(cat => {
+        const mealFoods = foods.filter(f => f.meal === cat.id);
+        const mealTotal = mealFoods.reduce((sum, f) => sum + f.kcal, 0);
+
+        const itemsHtml = mealFoods.length > 0
+          ? mealFoods.map(item => `
+              <div class="flex items-center justify-between py-2 border-t border-stone-100 dark:border-stone-800/80 text-xs">
+                <span class="font-medium text-stone-700 dark:text-stone-200 pr-2">${item.name}</span>
+                <div class="flex items-center gap-2.5 shrink-0">
+                  <span class="font-display font-bold text-stone-900 dark:text-white">${item.kcal} kcal</span>
+                  <button onclick="deleteFoodEntry('${slot}', '${item.id}')" class="text-stone-400 hover:text-rose-500 p-1">
+                    <i data-lucide="trash-2" class="w-3.5 h-3.5"></i>
+                  </button>
+                </div>
+              </div>
+            `).join('')
+          : `<p class="text-[11px] text-stone-400 italic pt-1">Aucun aliment noté</p>`;
+
+        return `
+          <div class="bg-white dark:bg-stone-900 rounded-3xl p-4 border border-stone-200/70 dark:border-stone-800 shadow-sm">
+            <div class="flex items-center justify-between mb-2">
+              <div class="flex items-center gap-2">
+                <i data-lucide="${cat.icon}" class="w-4 h-4 ${cat.color}"></i>
+                <h4 class="font-display font-bold text-sm">${cat.label}</h4>
+              </div>
+              <div class="flex items-center gap-2">
+                <span class="text-xs font-bold text-stone-500">${mealTotal} kcal</span>
+                <button onclick="openAddFoodModal('${cat.id}', '${slot}')"
+                  class="w-7 h-7 rounded-xl bg-sage-50 dark:bg-sage-900/30 text-sage-600 dark:text-sage-400 flex items-center justify-center hover:bg-sage-100 transition">
+                  <i data-lucide="plus" class="w-4 h-4"></i>
+                </button>
+              </div>
+            </div>
+            <div class="space-y-0.5">${itemsHtml}</div>
+          </div>
+        `;
+      }).join('');
+    }
+
+    function renderWeeklyAndStreak() {
+      const chartEl = document.getElementById('weekly-chart');
+      const p1Goal = state.roomData.profiles.p1.targetKcal;
+      const p2Goal = state.roomData.profiles.p2.targetKcal;
+
+      let streak = 0;
+      const daysHtml = [];
+
+      for (let i = 6; i >= 0; i--) {
+        const d = new Date();
+        d.setDate(d.getDate() - i);
+        const dateStr = d.toISOString().split('T')[0];
+        const dayShort = d.toLocaleDateString('fr-FR', { weekday: 'short' }).replace('.', '');
+
+        const dayData = state.roomData.days[dateStr];
+        const c1 = dayData?.p1?.foods ? dayData.p1.foods.reduce((s, f) => s + f.kcal, 0) : 0;
+        const c2 = dayData?.p2?.foods ? dayData.p2.foods.reduce((s, f) => s + f.kcal, 0) : 0;
+
+        const h1 = Math.min(100, Math.round((c1 / Math.max(1, p1Goal)) * 100));
+        const h2 = Math.min(100, Math.round((c2 / Math.max(1, p2Goal)) * 100));
+
+        if (c1 > 0 && c2 > 0 && c1 <= p1Goal + 100 && c2 <= p2Goal + 100) {
+          streak++;
+        }
+
+        daysHtml.push(`
+          <div class="flex flex-col items-center gap-1 h-full justify-end">
+            <div class="w-full flex items-end justify-center gap-1 h-16">
+              <div class="w-2.5 rounded-t-md bg-sage-500 transition-all" style="height: ${Math.max(8, h1)}%" title="${c1} kcal"></div>
+              <div class="w-2.5 rounded-t-md bg-coral-500 transition-all" style="height: ${Math.max(8, h2)}%" title="${c2} kcal"></div>
+            </div>
+            <span class="text-[10px] font-semibold uppercase text-stone-400">${dayShort}</span>
+          </div>
+        `);
+      }
+
+      chartEl.innerHTML = daysHtml.join('');
+      document.getElementById('streak-count').textContent = `${streak}j`;
+    }
+
+    initApp();
+  </script>
+</body>
+</html>
